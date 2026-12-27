@@ -211,7 +211,7 @@ details.c>summary{font-size:17px;font-weight:700;cursor:pointer;list-style:none}
 </section>
 <section id="items">
 <div class="ph"><h2>المنتجات</h2><p>هون قائمة منتجاتك. بتضيفها مرة وحدة، وبعدين بس بتزيد الجديد.</p></div>
-<div class="c"><h3>منتجاتك (<span id="nP">0</span>)</h3><div id="cats"></div><select id="grp" hidden></select><input id="q" placeholder="ابحث بالرمز أو الاسم" style="width:100%"><div class="w"><table id="it"></table></div></div>
+<div class="c"><h3>منتجاتك (<span id="nP">0</span>)</h3><button type="button" class="g" id="demoX" hidden>🗑 امسح الأمثلة</button><div id="cats"></div><select id="grp" hidden></select><input id="q" placeholder="ابحث بالرمز أو الاسم" style="width:100%"><div class="w"><table id="it"></table></div></div>
 <div class="c" id="lic" hidden><h3>🔒 نسخة تجريبية (20 منتج)</h3><p>رقم جهازك: <b id="licN" dir="ltr"></b></p><div class="row"><input id="licI" placeholder="رمز التفعيل" dir="ltr"><button id="licB">تفعيل</button></div></div>
 <div class="c"><h3>📂 أضف كل منتجاتك مرة وحدة</h3><p>اكبس الزر، واختار ملف الإكسل يلي فيه منتجاتك.</p><label class="pick">اختار ملف الإكسل<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label><p class="hint">ما عندك ملف؟ <button type="button" class="g" id="tpl">نزّل نموذج جاهز وعبّيه</button></p>
 <div id="map" hidden><p><span id="found"></span></p><div class="row"><label>عمود الرمز <select id="mc"></select></label><label>عمود الاسم <select id="mn"></select></label><label>عمود العدد بالكرتونة <select id="mq"></select></label></div><p><button id="doImp">استيراد</button></p></div></div>
@@ -231,6 +231,23 @@ details.c>summary{font-size:17px;font-weight:700;cursor:pointer;list-style:none}
 const $=i=>document.getElementById(i),KEY='wh-counter-v1';
 let db={items:{},sessions:[],cur:null};
 try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+/* أمثلة للتجربة: ٢٠ صنف بأقسام ورصيد، بينمسحوا أول ما يضيف الزبون منتجاته. ما بينحسبوا من حد التجربة */
+if(!db.demoOff&&!Object.keys(db.items).length&&!db.sessions.length&&!db.cur){const B={};let k=100;
+ for(const[sec,grp,per,list]of[
+  ['خلاطات','خلاط مغسلة',6,[['خلاط مغسلة قصير كروم',24],['خلاط مغسلة طويل أسود',12]]],
+  ['خلاطات','خلاط دش ومطبخ',6,[['خلاط دش كروم',18],['خلاط مطبخ مرن',12]]],
+  ['كراسي','كراسي',1,[['كرسي إفرنجي أرضي أبيض',8],['كرسي معلّق أبيض',5],['كرسي عربي أبيض',10]]],
+  ['مغاسل','مغاسل',1,[['مغسلة فوق الرخام 60 سم',7],['مغسلة بعمود أبيض',6],['مغسلة معلّقة 50 سم',4]]],
+  ['شطافات ودش','شطافات',20,[['شطاف كروم كامل',60],['دش مطري 30 سم',20],['طقم دش يدوي',40]]],
+  ['اكسسوارات ومرايات','اكسسوارات',2,[['مراية ليد 60×80',6],['طقم اكسسوارات 6 قطع',16],['علّاقة مناشف',24]]],
+  ['صفايات وهرابات','صفايات',50,[['صفاية أرضية 15×15',150],['هرابة مغسلة كروم',100]]],
+  ['محابس ومضخات وسخانات','محابس وسخانات',1,[['محبس زاوية نص بوصة',200],['سخان كهربائي 50 لتر',9]]]])
+  for(const[name,q]of list){const c='EX-'+(++k);db.items[c]={name,qty:per,c:sec,g:grp,demo:1};B[c]={q,n:name}}
+ db.stock={at:Date.now(),demo:1,b:B};db.demoOff=1;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+const hasDemo=()=>Object.values(db.items).some(v=>v.demo);
+function dropDemo(){const D=new Set(Object.keys(db.items).filter(c=>db.items[c].demo));if(!D.size)return false;D.forEach(c=>delete db.items[c]);
+ const mine=x=>!!x&&x.reads.some(r=>!D.has(r.code));db.sessions=db.sessions.filter(mine);if(!mine(db.cur))db.cur=null;
+ if(db.stock?.demo)delete db.stock;delete db.done;delete db.jardDone;if(window.CATS)window.CATS.length=0;fc='';fg='';return true}
 function save(){setTimeout(()=>{try{licBox()}catch(e){}});try{if(!LIC)seen()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){tell('تعذّر الحفظ. نزّل نسخة احتياطية.')}}
 function ask(text,only){return new Promise(res=>{const d=$('dlg');$('dtext').textContent=text;$('dno').hidden=!!only;
  const done=v=>{d.close();res(v)};$('dyes').onclick=()=>done(true);$('dno').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false)};d.showModal()})}
@@ -305,11 +322,11 @@ async function loadFile(f){
  $('mc').innerHTML=$('mn').innerHTML=opts;$('mq').innerHTML='<option value="-1">ما في</option>'+opts;$('mc').value=c;$('mn').value=n;$('mq').value=q;
  $('found').textContent='لقيت '+uniq+' منتج'+(secCol>=0?'، مع أقسامهم':'')+'. تأكد من الأعمدة واكبس استيراد.';$('map').hidden=false;
  const x=rows[0]||[];if(hasHead&&c!==n&&head.some(h=>/رمز|كود|code|sku/i.test(h))&&head.some(h=>/اسم|بيان|وصف|name|desc/i.test(h))&&await ask('لقيت '+uniq+' منتج.\n\nأول منتج:\nالرمز: '+x[c]+'\nالاسم: '+x[n]+(q>=0?'\nبالكرتونة: '+x[q]:'')+'\n\nصح؟'))doImport()}
-function doImport(){const c=+$('mc').value,n=+$('mn').value,q=+$('mq').value;let bad=0,over=0;const sn=LIC?new Set():seen();const done=new Set();
+function doImport(){const c=+$('mc').value,n=+$('mn').value,q=+$('mq').value;let bad=0,over=0;const cleared=rows.some(r=>norm(r[c])&&String(r[n]??'').trim())&&dropDemo();const sn=LIC?new Set():seen();const done=new Set();
  for(const r of rows){const code=norm(r[c]),name=String(r[n]??'').trim();if(!code||!name){bad++;continue}
   if(!LIC&&!sn.has(code)){if(sn.size>=LIMIT){over++;continue}sn.add(code)}
   const qty=q>=0?Math.floor(+norm(r[q]))||0:(item(code)?.qty||0);const o=item(code),sc=secCol>=0?String(r[secCol]??'').trim():'',gr=grpCol>=0?String(r[grpCol]??'').trim():'',it={name,qty};if(sc||o?.c)it.c=sc||o.c;if(gr||o?.g)it.g=gr||o.g;db.items[code]=it;done.add(code)}
- rows=[];$('map').hidden=true;$('file').value='';save();draw();tell('انضاف أو تحدّث '+done.size+' منتج'+(bad?'، وتخطّيت '+bad+' سطر بلا رمز أو اسم':'')+(over?'\n\nالنسخة التجريبية بتاخد '+LIMIT+' منتج بس. تقدر تجرّب عليهم كل شي.':''))}
+ rows=[];$('map').hidden=true;$('file').value='';save();draw();tell((cleared?'انمسحت الأمثلة.\n':'')+'انضاف أو تحدّث '+done.size+' منتج'+(bad?'، وتخطّيت '+bad+' سطر بلا رمز أو اسم':'')+(over?'\n\nالنسخة التجريبية بتاخد '+LIMIT+' منتج بس. تقدر تجرّب عليهم كل شي.':''))}
 function draw(){
  const s=db.cur;$('startBox').hidden=!!s;$('live').hidden=!s;document.body.classList.toggle('counting',!!s?.count);$('end').textContent=!s?.count?'✔ خلصنا — نزّل الإكسل':document.body.classList.contains('emp')?'✔ خلصت — نزّل الملف وابعتو للمدير':'✔ خلصت — نزّل الملف';if(!s)window.drawStartSecs?.();
  if(s){const sm=summary(s),bad=s.reads.map((r,i)=>[r,i]).filter(x=>!x[0].ok);
@@ -367,7 +384,8 @@ $('end').onclick=async()=>{closeCam();const n=pending(db.cur);
  if(had&&J){document.querySelector('nav button[data-t="jard"]').click();tell('انحفظ الرف. النتيجة بصفحة «الجرد».')}else if(had)tell('انحفظت التريلا.\nملف الإكسل بمجلد التنزيلات، وبتلاقيه كمان بـ«التريلات السابقة».')};
 $('tpl').onclick=()=>excel(null,[['رمز الصنف','اسم المنتج','العدد بالكرتونة','القسم','المجموعة'],['A100','قهوة (مثال، امسحه)',6,'مشروبات','قهوة']],'products-template.xlsx');
 $('file').onchange=e=>e.target.files[0]&&loadFile(e.target.files[0]);$('doImp').onclick=doImport;$('q').oninput=drawItems;
-onForm('one',()=>{const c=norm($('pc').value),n=$('pn').value.trim(),q=Math.floor(+$('pq').value);if(!c||!n||!(q>0))return tell('عبّي الخانات التلاتة');if(!LIC&&!seen().has(c)&&seen().size>=LIMIT)return locked();db.items[c]={name:n,qty:q};$('one').reset();save();draw();$('pc').focus()});
+onForm('one',()=>{const c=norm($('pc').value),n=$('pn').value.trim(),q=Math.floor(+$('pq').value);if(!c||!n||!(q>0))return tell('عبّي الخانات التلاتة');const cleared=dropDemo();if(!LIC&&!seen().has(c)&&seen().size>=LIMIT)return locked();db.items[c]={name:n,qty:q};$('one').reset();save();draw();$('pc').focus();if(cleared)tell('انمسحت الأمثلة. هلق القائمة فيها منتجاتك بس.')});
+$('demoX').onclick=async()=>{if(!await ask('تمسح الـ20 صنف الأمثلة؟'))return;dropDemo();save();draw()};
 $('bk').onclick=()=>down(new Blob([JSON.stringify(db)],{type:'application/json'}),'warehouse-backup.json');
 $('rs').onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text());if(!v.items||!Array.isArray(v.sessions))throw 0;if(!LIC&&new Set([...seen(),...Object.keys(v.items)]).size>LIMIT)locked();else if(await ask('استبدال البيانات الحالية؟')){db=v;save();draw()}}catch(x){tell('الملف غير صالح')}};
 draw();
@@ -383,8 +401,8 @@ const LIMIT=20,PUB='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcyeom4fB2+bAKwMiAR13oL6w
 let LIC=false;
 const device=()=>{let d=null;try{d=localStorage.getItem('athar-device')}catch(e){}if(!d){d=[...crypto.getRandomValues(new Uint8Array(6))].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();try{localStorage.setItem('athar-device',d)}catch(e){}}return d};
 async function verify(code){try{const u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));const k=await crypto.subtle.importKey('spki',u(PUB),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,u(code.replace(/\s/g,'')),new TextEncoder().encode('ATHAR1|'+device()))}catch(e){return false}}
-function seen(){let a=[];try{a=JSON.parse(localStorage.getItem('athar-seen'))||[]}catch(e){}const z=new Set([...a,...(db.seen||[]),...Object.keys(db.items)]);db.seen=[...z];try{localStorage.setItem('athar-seen',JSON.stringify(db.seen))}catch(e){}return z}
-function licBox(){document.body.classList.toggle('tr',!LIC);$('lic').hidden=LIC;$('licN').textContent=device();$('trial').hidden=LIC;const c=LIC?Object.keys(db.items).length:seen().size;$('trial').textContent='نسخة تجريبية — '+c+' من '+LIMIT+' منتج';
+function seen(){let a=[];try{a=JSON.parse(localStorage.getItem('athar-seen'))||[]}catch(e){}const z=new Set([...a,...(db.seen||[]),...Object.keys(db.items).filter(c=>!db.items[c].demo)]);db.seen=[...z];try{localStorage.setItem('athar-seen',JSON.stringify(db.seen))}catch(e){}return z}
+function licBox(){document.body.classList.toggle('tr',!LIC);$('lic').hidden=LIC;$('licN').textContent=device();$('trial').hidden=LIC;const c=LIC?Object.keys(db.items).length:seen().size;$('trial').textContent=hasDemo()&&(LIC||!c)?'نسخة تجريبية — جرّب عالأمثلة أو ضيف 20 من منتجاتك':'نسخة تجريبية — '+c+' من '+LIMIT+' منتج';$('demoX').hidden=!hasDemo();
  let f=false;try{f=!!localStorage.getItem('athar-locked')}catch(e){}const L=$('lock');if(!LIC&&(f||c>LIMIT)){if(!L.open){setTimeout(()=>closeCam());$('lockN').textContent=device();L.showModal()}}else if(L.open)L.close()}
 $('lock').addEventListener('cancel',e=>e.preventDefault());$('lock').addEventListener('close',()=>{if(!LIC)licBox()});
 $('lockB').onclick=async()=>{const c=$('lockI').value.trim();if(!await verify(c)){$('lockE').textContent='رمز التفعيل غير صحيح لهالجهاز.';return}try{localStorage.setItem('athar-code',c)}catch(e){}LIC=true;licBox()};
